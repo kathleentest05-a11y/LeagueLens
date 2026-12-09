@@ -2,7 +2,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { StubTokenVerifier, createAuthContext } from './auth';
-import type { PrismaClient } from '../generated/prisma';
+import type { PrismaClient } from '../generated/prisma/client';
 
 describe('StubTokenVerifier', () => {
   it('should accept non-empty token', async () => {

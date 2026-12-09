@@ -6,7 +6,7 @@ import cors from 'cors';
 import express from 'express';
 import { loadConfig } from '../shared/config';
 import { loadEnvFiles } from '../shared/env';
-import { getPrismaClient } from '../shared/db';
+import { getDb } from '../shared/db';
 import { resolvers } from './resolvers';
 import { createGraphQLContext, type ContextFactoryDeps } from './context';
 import { StubTokenVerifier } from './auth';
@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   const typeDefs = readFileSync(join(__dirname, 'schema.graphql'), 'utf-8');
 
   // Initialize dependencies
-  const prisma = getPrismaClient();
+  const prisma = getDb();
   const tokenVerifier = new StubTokenVerifier();
   const sleeperAdapter = new StubSleeperAdapter();
   const leagueRefreshLimiter = new InMemoryRateLimiter(300); // 5 minutes

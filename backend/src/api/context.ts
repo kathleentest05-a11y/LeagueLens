@@ -1,7 +1,7 @@
 // Apollo context (TDD §2.2)
 // Every resolver receives this context with userId scoping
 
-import type { PrismaClient } from '../generated/prisma';
+import type { PrismaClient } from '../generated/prisma/client';
 import type { SleeperAdapter } from './sleeper-adapter';
 import type { TokenVerifier } from './auth';
 import type { InMemoryRateLimiter } from './rate-limiter';

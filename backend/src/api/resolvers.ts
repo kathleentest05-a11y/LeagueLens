@@ -18,7 +18,7 @@ import type {
   Alert,
   AlertStatus,
   Sport,
-} from '../generated/prisma';
+} from '../generated/prisma/client';
 
 // Input types from schema
 interface DashboardFilter {

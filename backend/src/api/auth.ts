@@ -2,7 +2,7 @@
 // Treats Authorization: Bearer <value> as the firebaseUid
 // No firebase-admin or emulator in this task
 
-import type { PrismaClient } from '../generated/prisma';
+import type { PrismaClient } from '../generated/prisma/client';
 import { UnauthenticatedError } from './errors';
 
 export interface TokenVerifier {

@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { resolvers } from './resolvers';
 import { ErrorCode } from './errors';
 import type { GraphQLContext } from './context';
-import type { PrismaClient } from '../generated/prisma';
+import type { PrismaClient } from '../generated/prisma/client';
 import type { SleeperAdapter } from './sleeper-adapter';
 
 describe('Query Resolvers - Auth Scoping', () => {

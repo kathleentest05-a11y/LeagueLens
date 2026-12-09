@@ -2,7 +2,7 @@
 // Real implementation when optimizing query performance
 
 import DataLoader from 'dataloader';
-import type { PrismaClient } from '../generated/prisma';
+import type { PrismaClient } from '../generated/prisma/client';
 
 /**
  * Create DataLoaders for batching database queries
