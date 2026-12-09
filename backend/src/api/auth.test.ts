@@ -2,7 +2,6 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { StubTokenVerifier, createAuthContext } from './auth';
-import { UnauthenticatedError } from './errors';
 import type { PrismaClient } from '../generated/prisma';
 
 describe('StubTokenVerifier', () => {
@@ -62,7 +61,7 @@ describe('createAuthContext', () => {
 
   it('should verify token and upsert user', async () => {
     const ctx = await createAuthContext('Bearer test-uid', verifier, mockPrisma);
-    
+
     expect(ctx.userId).toBe('user-123');
     expect(ctx.firebaseUid).toBe('test-uid');
     expect(mockPrisma.user.upsert).toHaveBeenCalledWith({

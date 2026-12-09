@@ -8,7 +8,6 @@ import {
   NotFoundError,
   SleeperUserNotFoundError,
   SleeperNoLeaguesError,
-  ProviderUnavailableError,
 } from './errors';
 import { LeagueRefreshLimiter, ConnectSleeperLimiter } from './rate-limiter';
 import type {
@@ -19,7 +18,6 @@ import type {
   Alert,
   AlertStatus,
   Sport,
-  Provider,
 } from '../generated/prisma';
 
 // Input types from schema
@@ -207,7 +205,7 @@ export const resolvers = {
 
     // Team detail query
     team: async (_parent: unknown, args: { id: string }, ctx: GraphQLContext) => {
-      const userId = requireAuth(ctx);
+      requireAuth(ctx);
 
       const team = await ctx.prisma.team.findUnique({
         where: { id: args.id },
@@ -374,7 +372,7 @@ export const resolvers = {
       args: { connectionId: string },
       ctx: GraphQLContext,
     ): Promise<boolean> => {
-      const userId = requireAuth(ctx);
+      requireAuth(ctx);
 
       const connection = await ctx.prisma.providerConnection.findUnique({
         where: { id: args.connectionId },
@@ -400,7 +398,7 @@ export const resolvers = {
       args: { leagueId: string },
       ctx: GraphQLContext,
     ) => {
-      const userId = requireAuth(ctx);
+      requireAuth(ctx);
 
       const league = await ctx.prisma.league.findUnique({
         where: { id: args.leagueId },
@@ -436,7 +434,7 @@ export const resolvers = {
       args: { leagueId: string },
       ctx: GraphQLContext,
     ): Promise<boolean> => {
-      const userId = requireAuth(ctx);
+      requireAuth(ctx);
 
       const league = await ctx.prisma.league.findUnique({
         where: { id: args.leagueId },
@@ -465,7 +463,7 @@ export const resolvers = {
       args: { alertId: string },
       ctx: GraphQLContext,
     ): Promise<Alert> => {
-      const userId = requireAuth(ctx);
+      requireAuth(ctx);
 
       const alert = await ctx.prisma.alert.findUnique({
         where: { id: args.alertId },

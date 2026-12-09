@@ -137,6 +137,7 @@ export class StubSleeperAdapter implements SleeperAdapter {
     ];
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async getLeagueBundle(leagueId: string, currentWeek: number): Promise<SleeperLeagueBundle> {
     // Return minimal fixture bundle
     return {
@@ -177,6 +178,7 @@ export class StubSleeperAdapter implements SleeperAdapter {
     };
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async getPlayers(sport: Sport): Promise<Record<string, SleeperPlayer>> {
     return {
       player_1: {

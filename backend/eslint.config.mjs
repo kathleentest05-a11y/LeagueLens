@@ -6,4 +6,9 @@ export default tseslint.config(
   { ignores: ['src/generated/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'warn',
+    },
+  }
 );
