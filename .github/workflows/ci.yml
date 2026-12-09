@@ -32,7 +32,7 @@ jobs:
       - run: npm run codegen
       # Ignore whitespace-only differences (including CRLF/LF) while still
       # failing when generated GraphQL types differ semantically.
-      - run: git diff --ignore-all-space --exit-code packages/shared/src/generated
+      - run: git diff --ignore-all-space --ignore-blank-lines --exit-code packages/shared/src/generated
       - run: npm run db:validate -w @leaguelens/backend
         env:
           DATABASE_URL: postgres://leaguelens:leaguelens-local-only@localhost:5432/leaguelens_test
