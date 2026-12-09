@@ -2,7 +2,7 @@
 // Real implementation in issue #5 with rate limiter and actual HTTP calls
 // This stub returns fixture data for development
 
-import type { Sport } from '../generated/prisma';
+import type { Sport } from '../generated/prisma/client';
 
 export interface SleeperUser {
   user_id: string;
@@ -178,7 +178,6 @@ export class StubSleeperAdapter implements SleeperAdapter {
   }
 
   async getPlayers(sport: Sport): Promise<Record<string, SleeperPlayer>> {
-    // Return minimal fixture player directory
     return {
       player_1: {
         player_id: 'player_1',
