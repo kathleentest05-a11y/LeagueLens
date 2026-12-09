@@ -90,6 +90,19 @@ export enum InjuryStatus {
   Questionable = 'questionable'
 }
 
+export type League = {
+  __typename?: 'League';
+  currentWeek: Scalars['Int']['output'];
+  id: Scalars['ID']['output'];
+  lastSyncAt: Maybe<Scalars['DateTime']['output']>;
+  name: Scalars['String']['output'];
+  season: Scalars['String']['output'];
+  source: Provider;
+  sport: Sport;
+  teams: Array<Team>;
+  totalTeams: Scalars['Int']['output'];
+};
+
 export type Matchup = {
   __typename?: 'Matchup';
   awayScore: Maybe<Scalars['Float']['output']>;
@@ -226,7 +239,6 @@ export type SyncState = {
 export type Team = {
   __typename?: 'Team';
   alerts: Array<Alert>;
-  awayMatchups?: never;
   id: Scalars['ID']['output'];
   isMine: Scalars['Boolean']['output'];
   losses: Scalars['Int']['output'];
@@ -264,17 +276,4 @@ export type User = {
   displayName: Maybe<Scalars['String']['output']>;
   email: Scalars['String']['output'];
   id: Scalars['ID']['output'];
-};
-
-export type League = {
-  __typename?: 'League';
-  currentWeek: Scalars['Int']['output'];
-  id: Scalars['ID']['output'];
-  lastSyncAt: Maybe<Scalars['DateTime']['output']>;
-  name: Scalars['String']['output'];
-  season: Scalars['String']['output'];
-  source: Provider;
-  sport: Sport;
-  teams: Array<Team>;
-  totalTeams: Scalars['Int']['output'];
 };
