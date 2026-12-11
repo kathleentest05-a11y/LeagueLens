@@ -5,6 +5,10 @@ services:
       dockerfile: frontend/Dockerfile
       args:
         NEXT_PUBLIC_GRAPHQL_URL: ${NEXT_PUBLIC_GRAPHQL_URL:-http://localhost:4000/graphql}
+        # Browser-facing Firebase Auth config (baked into the web build).
+        NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST: ${NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST-localhost:9099}
+        NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${NEXT_PUBLIC_FIREBASE_PROJECT_ID:-demo-leaguelens}
+        NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY:-}
     ports:
       - "3000:3000"
     environment:
@@ -31,6 +35,11 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-leaguelens}:${POSTGRES_PASSWORD:-leaguelens-local-only}@db:5432/${POSTGRES_DB:-leaguelens}
       WEB_ORIGIN: http://localhost:3000
       UPLOAD_DIR: /data/uploads
+      # Firebase Auth emulator (local only). The image runs NODE_ENV=production,
+      # so emulator mode needs the explicit opt-in; never set it in a deployment.
+      FIREBASE_AUTH_EMULATOR_HOST: ${FIREBASE_AUTH_EMULATOR_HOST-auth-emulator:9099}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-leaguelens}
+      FIREBASE_ALLOW_EMULATOR_IN_PRODUCTION: "true"
       # Optional Yahoo OAuth (post-M1, PRD Section 6.4); blank = Yahoo disabled.
       YAHOO_CLIENT_ID: ${YAHOO_CLIENT_ID:-}
       YAHOO_CLIENT_SECRET: ${YAHOO_CLIENT_SECRET:-}
@@ -63,6 +72,24 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # Firebase Auth emulator: email/password + Google sign-in with no cloud
+  # project. Pure Node (no Java). The API verifies its tokens offline; only
+  # the browser talks to it, via the published port.
+  auth-emulator:
+    image: node:26-bookworm-slim
+    working_dir: /emulator
+    command: npx --yes firebase-tools@14 emulators:start --only auth --project demo-leaguelens
+    volumes:
+      - ./firebase.json:/emulator/firebase.json:ro
+    ports:
+      - "9099:9099"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9099/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   db:
     image: postgres:16-alpine

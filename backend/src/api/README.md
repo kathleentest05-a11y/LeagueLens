@@ -2,7 +2,7 @@
 
 ## Architecture Overview
 
-```
+```text
 Request Flow:
 Client → Express → Apollo Server → Context Factory → Resolver → Database
                         ↓
@@ -13,13 +13,16 @@ Client → Express → Apollo Server → Context Factory → Resolver → Databa
 
 ## File Organization
 
-```
+```text
 backend/src/api/
-├── index.ts                 # Express + Apollo Server setup
+├── index.ts                 # Entrypoint: config + dependency wiring
+├── app.ts                   # Express + Apollo Server (CORS, error masking)
+├── field-auth.ts            # Wraps every schema field with an auth check
+├── token-verifier.ts        # Firebase ID-token verification (jose)
 ├── schema.graphql           # Authoritative SDL (TDD TD-3)
 ├── resolvers.ts             # Domain resolvers (queries + mutations)
 ├── context.ts               # GraphQL context factory
-├── auth.ts                  # Token verification (stub → Firebase Admin)
+├── auth.ts                  # Bearer parsing + Firebase identity → User
 ├── scoping.ts               # User scoping enforcement
 ├── errors.ts                # Typed error codes
 ├── rate-limiter.ts          # Cooldown tracking (stub → Redis)
@@ -31,7 +34,8 @@ backend/src/api/
 ## Key Principles (TDD §2.2)
 
 ### 1. Auth on Every Field
-Every resolver checks `ctx.userId` and throws `UNAUTHENTICATED` if missing or accessing another user's data.
+
+`applyFieldAuth()` wraps **every field of every object type** in the SDL (including default-resolved scalars) with a `ctx.userId` check; only `DEFAULT_PUBLIC_FIELDS` (`Query.health`, `Health.*`, `Query.me`) opt out. New fields are protected by default. Resolvers still call `requireAuth`/`assertOwnership` and filter queries by owner (defense in depth). Another user's resource is reported as `NOT_FOUND`, never as a distinct "forbidden".
 
 ```typescript
 const userId = requireAuth(ctx);  // Throws if null
@@ -40,6 +44,7 @@ assertOwnership(ctx, resource.userId, 'Resource');  // Throws if different user
 ```
 
 ### 2. No Provider Passthrough
+
 Query resolvers read the normalized database only. The sole exception is `connectSleeper`'s bounded username lookup.
 
 ```typescript
@@ -54,6 +59,7 @@ const user = await ctx.sleeperAdapter.resolveUser(username);  // Then enqueue, d
 ```
 
 ### 3. Typed Errors
+
 Domain failures return structured error codes via `extensions.code`:
 
 ```typescript
@@ -64,10 +70,12 @@ throw RefreshCooldownError(180);
 // Returns: { extensions: { code: 'REFRESH_COOLDOWN', retryAfterSeconds: 180 } }
 ```
 
-Error codes: `UNAUTHENTICATED`, `NOT_FOUND`, `SLEEPER_USER_NOT_FOUND`, `SLEEPER_NO_LEAGUES`, `PROVIDER_UNAVAILABLE`, `REFRESH_COOLDOWN`
+Error codes: `UNAUTHENTICATED` (with `reason`: `MISSING_TOKEN` | `MALFORMED_HEADER` | `INVALID_TOKEN` | `TOKEN_EXPIRED`), `AUTH_UNAVAILABLE` (503), `ACCOUNT_CONFLICT` (409), `NOT_FOUND`, `SLEEPER_USER_NOT_FOUND`, `SLEEPER_NO_LEAGUES`, `PROVIDER_UNAVAILABLE`, `REFRESH_COOLDOWN`
 
 ### 4. Rate Limiting
+
 Mutations that trigger provider work enforce cooldowns:
+
 - `refreshLeague`: 5 minutes per league
 - `connectSleeper`: 3 attempts per 10 minutes per user
 
@@ -89,14 +97,18 @@ interface GraphQLContext {
 ```
 
 Created per request by `createGraphQLContext()` which:
-1. Extracts `Authorization: Bearer <token>` header
-2. Verifies token (stub: treats as firebaseUid; real: Firebase Admin)
-3. Upserts `User` record
+
+1. Extracts `Authorization: Bearer <Firebase ID token>` (no header → anonymous context)
+2. Verifies the token once (`FirebaseTokenVerifier`): RS256 against Google's JWKS in production, unsigned `demo-*` tokens in emulator mode; iss/aud/exp/iat/auth_time/sub and a sign-in-provider allowlist (`password`, `google.com`)
+3. Finds or creates the `User` (writes only on first sign-in or email/name change; relinks by email only when `email_verified`)
 4. Returns context with `userId` set
+
+A present-but-bad header/token fails the whole request with HTTP 401 (`reason` tells the client whether to refresh). A protected field without a user is a per-field GraphQL error (HTTP 200).
 
 ## Resolver Patterns
 
 ### Query Pattern
+
 ```typescript
 async queryName(_parent, args, ctx: GraphQLContext) {
   const userId = requireAuth(ctx);  // Enforce auth
@@ -110,6 +122,7 @@ async queryName(_parent, args, ctx: GraphQLContext) {
 ```
 
 ### Mutation Pattern
+
 ```typescript
 async mutationName(_parent, args, ctx: GraphQLContext) {
   const userId = requireAuth(ctx);  // Enforce auth
@@ -131,6 +144,7 @@ async mutationName(_parent, args, ctx: GraphQLContext) {
 ## Testing Strategy
 
 Each resolver test verifies:
+
 1. **Auth scoping**: Unauthenticated requests rejected
 2. **User isolation**: User A cannot access user B's data
 3. **Error codes**: Specific codes for each failure case
@@ -138,8 +152,9 @@ Each resolver test verifies:
 5. **Rate limiting**: Mutations enforce cooldowns
 
 Example test:
+
 ```typescript
-it('should reject access to another users team', async () => {
+it('should hide another users team as NOT_FOUND', async () => {
   mockPrisma.team.findUnique.mockResolvedValue({
     league: { connection: { userId: 'other-user' } }
   });
@@ -147,7 +162,7 @@ it('should reject access to another users team', async () => {
   await expect(
     resolvers.Query.team(null, { id: 'team-123' }, ctx)
   ).rejects.toMatchObject({
-    extensions: { code: 'UNAUTHENTICATED' }
+    extensions: { code: 'NOT_FOUND' }
   });
 });
 ```
@@ -155,19 +170,19 @@ it('should reject access to another users team', async () => {
 ## Stubbed vs. Real Implementation
 
 ### Current (Stubbed)
-- **Auth**: `StubTokenVerifier` treats Bearer token as firebaseUid
+
 - **Sleeper**: `StubSleeperAdapter` returns fixture data
 - **Rate Limiting**: `InMemoryRateLimiter` tracks cooldowns in-process
 
 ### Future (Issues #4, #5)
-- **Auth**: `FirebaseTokenVerifier` uses firebase-admin to verify real tokens
+
 - **Sleeper**: `SleeperAdapter` makes real HTTP calls with token bucket rate limiter
 - **Rate Limiting**: `RedisRateLimiter` shares state across multiple API instances
 
 Stubs implement the same interfaces, so integration is a dependency injection change:
+
 ```typescript
 // Swap in real implementations in index.ts
-const tokenVerifier = new FirebaseTokenVerifier(firebaseApp);
 const sleeperAdapter = new SleeperAdapter(tokenBucket);
 const rateLimiter = new RedisRateLimiter(redisClient);
 ```
@@ -175,6 +190,7 @@ const rateLimiter = new RedisRateLimiter(redisClient);
 ## Performance Optimization (Future)
 
 ### DataLoaders
+
 To prevent N+1 queries when resolving nested fields (e.g., team.alerts, roster.player):
 
 1. Add DataLoader to dependencies
@@ -182,6 +198,7 @@ To prevent N+1 queries when resolving nested fields (e.g., team.alerts, roster.p
 3. Replace direct Prisma calls with loader calls
 
 Example:
+
 ```typescript
 // Before: N+1 (one query per team)
 Team.alerts: async (parent, _args, ctx) => {

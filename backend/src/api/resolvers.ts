@@ -520,11 +520,16 @@ export const resolvers = {
     },
   },
 
-  // Type resolvers for nested fields
+  // Type resolvers for nested fields. Each one re-applies the ownership
+  // filter in its own query (defense in depth): even if a parent object ever
+  // reaches a resolver through an unscoped path, only the requester's rows
+  // come back.
   User: {
     connections: async (parent: User, _args: unknown, ctx: GraphQLContext) => {
+      const userId = requireAuth(ctx);
+      if (parent.id !== userId) return [];
       return ctx.prisma.providerConnection.findMany({
-        where: { userId: parent.id },
+        where: { userId },
         include: {
           leagues: true,
         },
@@ -534,24 +539,27 @@ export const resolvers = {
 
   ProviderConnection: {
     leagues: async (parent: ProviderConnection, _args: unknown, ctx: GraphQLContext) => {
+      const userId = requireAuth(ctx);
       return ctx.prisma.league.findMany({
-        where: { connectionId: parent.id },
+        where: { connectionId: parent.id, connection: { userId } },
       });
     },
   },
 
   League: {
     teams: async (parent: League, _args: unknown, ctx: GraphQLContext) => {
+      const userId = requireAuth(ctx);
       return ctx.prisma.team.findMany({
-        where: { leagueId: parent.id },
+        where: { leagueId: parent.id, league: { connection: { userId } } },
       });
     },
   },
 
   Team: {
     rosterSlots: async (parent: Team, _args: unknown, ctx: GraphQLContext) => {
+      const userId = requireAuth(ctx);
       return ctx.prisma.rosterSlot.findMany({
-        where: { teamId: parent.id },
+        where: { teamId: parent.id, team: { league: { connection: { userId } } } },
         include: {
           player: true,
         },
@@ -559,10 +567,12 @@ export const resolvers = {
       });
     },
     alerts: async (parent: Team, _args: unknown, ctx: GraphQLContext) => {
+      const userId = requireAuth(ctx);
       return ctx.prisma.alert.findMany({
         where: {
           teamId: parent.id,
           status: 'open',
+          userId,
         },
       });
     },
@@ -570,8 +580,9 @@ export const resolvers = {
 
   Matchup: {
     homeTeam: async (parent: { homeTeamId: string }, _args: unknown, ctx: GraphQLContext) => {
-      const team = await ctx.prisma.team.findUnique({
-        where: { id: parent.homeTeamId },
+      const userId = requireAuth(ctx);
+      const team = await ctx.prisma.team.findFirst({
+        where: { id: parent.homeTeamId, league: { connection: { userId } } },
       });
       if (!team) throw NotFoundError('Team');
       return team;
@@ -581,9 +592,10 @@ export const resolvers = {
       _args: unknown,
       ctx: GraphQLContext,
     ) => {
+      const userId = requireAuth(ctx);
       if (!parent.awayTeamId) return null;
-      return ctx.prisma.team.findUnique({
-        where: { id: parent.awayTeamId },
+      return ctx.prisma.team.findFirst({
+        where: { id: parent.awayTeamId, league: { connection: { userId } } },
       });
     },
   },

@@ -10,6 +10,9 @@ import {
   SleeperNoLeaguesError,
   ProviderUnavailableError,
   RefreshCooldownError,
+  AuthUnavailableError,
+  AccountConflictError,
+  InvalidCredentialsError,
 } from './errors';
 
 describe('GraphQL Errors', () => {
@@ -62,5 +65,35 @@ describe('GraphQL Errors', () => {
     expect(error.message).toContain('180');
     expect(error.extensions.code).toBe(ErrorCode.REFRESH_COOLDOWN);
     expect(error.extensions.retryAfterSeconds).toBe(180);
+  });
+
+  describe('auth errors', () => {
+    it('field-level UNAUTHENTICATED defaults to reason MISSING_TOKEN and sets no HTTP status', () => {
+      const error = UnauthenticatedError();
+      expect(error.extensions.reason).toBe('MISSING_TOKEN');
+      expect(error.extensions.http).toBeUndefined();
+    });
+
+    it('request-level credential errors carry the reason and HTTP 401', () => {
+      const error = InvalidCredentialsError('ID token has expired', 'TOKEN_EXPIRED');
+      expect(error.message).toBe('ID token has expired');
+      expect(error.extensions).toMatchObject({
+        code: ErrorCode.UNAUTHENTICATED,
+        reason: 'TOKEN_EXPIRED',
+        http: { status: 401 },
+      });
+    });
+
+    it('creates AUTH_UNAVAILABLE as a 503 so clients do not sign the user out', () => {
+      const error = AuthUnavailableError();
+      expect(error.extensions.code).toBe(ErrorCode.AUTH_UNAVAILABLE);
+      expect(error.extensions.http).toEqual({ status: 503 });
+    });
+
+    it('creates ACCOUNT_CONFLICT as a 409', () => {
+      const error = AccountConflictError();
+      expect(error.extensions.code).toBe(ErrorCode.ACCOUNT_CONFLICT);
+      expect(error.extensions.http).toEqual({ status: 409 });
+    });
   });
 });

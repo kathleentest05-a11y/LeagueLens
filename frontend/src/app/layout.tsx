@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import ApolloWrapper from '@/components/ApolloWrapper';
 import AppShell from '@/components/AppShell';
 import ThemeRegistry from '@/components/ThemeRegistry';
+import { AuthProvider } from '@/lib/auth/AuthProvider';
 import { ConnectionProvider } from '@/lib/ConnectionContext';
 import './globals.css';
 
@@ -16,11 +17,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body>
         <ThemeRegistry>
-          <ApolloWrapper>
-            <ConnectionProvider>
-              <AppShell>{children}</AppShell>
-            </ConnectionProvider>
-          </ApolloWrapper>
+          <AuthProvider>
+            <ApolloWrapper>
+              <ConnectionProvider>
+                <AppShell>{children}</AppShell>
+              </ConnectionProvider>
+            </ApolloWrapper>
+          </AuthProvider>
         </ThemeRegistry>
       </body>
     </html>

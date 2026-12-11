@@ -148,9 +148,11 @@ describe('Query Resolvers - Auth Scoping', () => {
       vi.mocked(mockPrisma.team.findUnique).mockResolvedValue(otherUsersTeam as any);
 
       await expect(resolvers.Query.team(null, { id: 'team-123' }, ctx)).rejects.toMatchObject({
-        extensions: { code: ErrorCode.UNAUTHENTICATED },
-        message: expect.stringContaining('Access denied'),
+        extensions: { code: ErrorCode.NOT_FOUND },
+        message: 'Team not found',
       });
+      expect(mockPrisma.matchup.findFirst).not.toHaveBeenCalled();
+      expect(mockPrisma.team.findMany).not.toHaveBeenCalled();
     });
 
     it('should not call provider adapter', async () => {
@@ -346,9 +348,10 @@ describe('Mutation Resolvers - Error Codes', () => {
       await expect(
         resolvers.Mutation.disconnectProvider(null, { connectionId: 'conn-123' }, ctx),
       ).rejects.toMatchObject({
-        extensions: { code: ErrorCode.UNAUTHENTICATED },
-        message: expect.stringContaining('Access denied'),
+        extensions: { code: ErrorCode.NOT_FOUND },
+        message: 'Connection not found',
       });
+      expect(mockPrisma.providerConnection.delete).not.toHaveBeenCalled();
     });
   });
 
@@ -384,4 +387,121 @@ describe('Mutation Resolvers - Error Codes', () => {
       });
     });
   });
+});
+
+describe('Cross-user mutations report NOT_FOUND and never write', () => {
+  const otherUsers = { connection: { userId: 'user-456' }, userId: 'user-456' };
+  let prisma: PrismaClient;
+  let ctx: GraphQLContext;
+
+  beforeEach(() => {
+    prisma = {
+      league: { findUnique: vi.fn().mockResolvedValue({ id: 'l', ...otherUsers }), delete: vi.fn() },
+      alert: { findUnique: vi.fn().mockResolvedValue({ id: 'a', ...otherUsers }), update: vi.fn() },
+    } as unknown as PrismaClient;
+    ctx = { userId: 'user-123', firebaseUid: 'f', prisma } as unknown as GraphQLContext;
+  });
+
+  it('deleteLeague', async () => {
+    await expect(resolvers.Mutation.deleteLeague(null, { leagueId: 'l' }, ctx)).rejects.toMatchObject({
+      extensions: { code: ErrorCode.NOT_FOUND },
+    });
+    expect(prisma.league.delete).not.toHaveBeenCalled();
+  });
+
+  it('refreshLeague', async () => {
+    await expect(resolvers.Mutation.refreshLeague(null, { leagueId: 'l' }, ctx)).rejects.toMatchObject({
+      extensions: { code: ErrorCode.NOT_FOUND },
+    });
+  });
+
+  it('acknowledgeAlert', async () => {
+    await expect(resolvers.Mutation.acknowledgeAlert(null, { alertId: 'a' }, ctx)).rejects.toMatchObject({
+      extensions: { code: ErrorCode.NOT_FOUND },
+    });
+    expect(prisma.alert.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('Nested field resolvers are scoped to the requesting user', () => {
+  let prisma: PrismaClient;
+  let ctx: GraphQLContext;
+
+  beforeEach(() => {
+    prisma = {
+      providerConnection: { findMany: vi.fn().mockResolvedValue([]) },
+      league: { findMany: vi.fn().mockResolvedValue([]) },
+      team: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null) },
+      rosterSlot: { findMany: vi.fn().mockResolvedValue([]) },
+      alert: { findMany: vi.fn().mockResolvedValue([]) },
+    } as unknown as PrismaClient;
+    ctx = { userId: 'user-123', firebaseUid: 'f', prisma } as unknown as GraphQLContext;
+  });
+
+  const scopedConnection = { connection: { userId: 'user-123' } };
+
+  it('User.connections queries the requesting user only', async () => {
+    await resolvers.User.connections({ id: 'user-123' } as any, {}, ctx);
+    expect(prisma.providerConnection.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 'user-123' } }),
+    );
+  });
+
+  it('User.connections returns nothing for another user parent without touching the DB', async () => {
+    await expect(resolvers.User.connections({ id: 'user-456' } as any, {}, ctx)).resolves.toEqual([]);
+    expect(prisma.providerConnection.findMany).not.toHaveBeenCalled();
+  });
+
+  it('ProviderConnection.leagues filters through connection ownership', async () => {
+    await resolvers.ProviderConnection.leagues({ id: 'conn-1' } as any, {}, ctx);
+    expect(prisma.league.findMany).toHaveBeenCalledWith({ where: { connectionId: 'conn-1', ...scopedConnection } });
+  });
+
+  it('League.teams filters through league ownership', async () => {
+    await resolvers.League.teams({ id: 'league-1' } as any, {}, ctx);
+    expect(prisma.team.findMany).toHaveBeenCalledWith({ where: { leagueId: 'league-1', league: scopedConnection } });
+  });
+
+  it('Team.rosterSlots filters through team ownership', async () => {
+    await resolvers.Team.rosterSlots({ id: 'team-1' } as any, {}, ctx);
+    expect(prisma.rosterSlot.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { teamId: 'team-1', team: { league: scopedConnection } } }),
+    );
+  });
+
+  it('Team.alerts filters by alert owner', async () => {
+    await resolvers.Team.alerts({ id: 'team-1' } as any, {}, ctx);
+    expect(prisma.alert.findMany).toHaveBeenCalledWith({
+      where: { teamId: 'team-1', status: 'open', userId: 'user-123' },
+    });
+  });
+
+  it('Matchup.homeTeam filters through league ownership and 404s when not visible', async () => {
+    await expect(resolvers.Matchup.homeTeam({ homeTeamId: 't-1' }, {}, ctx)).rejects.toMatchObject({
+      extensions: { code: ErrorCode.NOT_FOUND },
+    });
+    expect(prisma.team.findFirst).toHaveBeenCalledWith({ where: { id: 't-1', league: scopedConnection } });
+  });
+
+  it('Matchup.awayTeam is null on a bye and scoped otherwise', async () => {
+    await expect(resolvers.Matchup.awayTeam({ awayTeamId: null }, {}, ctx)).resolves.toBeNull();
+    expect(prisma.team.findFirst).not.toHaveBeenCalled();
+    await resolvers.Matchup.awayTeam({ awayTeamId: 't-2' }, {}, ctx);
+    expect(prisma.team.findFirst).toHaveBeenCalledWith({ where: { id: 't-2', league: scopedConnection } });
+  });
+
+  it.each([
+    ['User.connections', () => resolvers.User.connections({ id: 'user-123' } as any, {}, anon())],
+    ['ProviderConnection.leagues', () => resolvers.ProviderConnection.leagues({ id: 'c' } as any, {}, anon())],
+    ['League.teams', () => resolvers.League.teams({ id: 'l' } as any, {}, anon())],
+    ['Team.rosterSlots', () => resolvers.Team.rosterSlots({ id: 't' } as any, {}, anon())],
+    ['Team.alerts', () => resolvers.Team.alerts({ id: 't' } as any, {}, anon())],
+    ['Matchup.homeTeam', () => resolvers.Matchup.homeTeam({ homeTeamId: 't' }, {}, anon())],
+  ])('%s rejects anonymous callers even if called directly', async (_name, call) => {
+    await expect(call()).rejects.toMatchObject({ extensions: { code: ErrorCode.UNAUTHENTICATED } });
+  });
+
+  function anon(): GraphQLContext {
+    return { ...ctx, userId: null };
+  }
 });

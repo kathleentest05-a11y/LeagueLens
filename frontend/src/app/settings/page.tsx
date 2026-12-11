@@ -17,7 +17,10 @@ import ListItem from '@mui/material/ListItem';
 import ListItemText from '@mui/material/ListItemText';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { useQuery } from '@apollo/client';
 import PageHeader from '@/components/PageHeader';
+import { useAuth } from '@/lib/auth/AuthProvider';
+import { ME_QUERY, type MeResult } from '@/lib/queries';
 import SectionCard from '@/components/SectionCard';
 import { useConnections } from '@/lib/ConnectionContext';
 import type { ProviderConnection } from '@/lib/types';
@@ -153,12 +156,33 @@ function ConnectionsCard({
 }
 
 function AccountCard() {
+  const { signOut } = useAuth();
+  const { data, loading, error } = useQuery<{ me: MeResult | null }>(ME_QUERY);
+
   return (
     <SectionCard heading="Account" headingId="account-heading" section>
+      {loading && <Typography variant="body2">Loading your account…</Typography>}
+      {error && (
+        <Alert severity="error" role="alert">
+          Could not load your account from the API: {error.message}
+        </Alert>
+      )}
+      {data?.me && (
+        <Typography variant="body2">
+          Signed in as <strong>{data.me.email}</strong>
+          {data.me.displayName ? ` (${data.me.displayName})` : ''} · member since{' '}
+          {new Date(data.me.createdAt).toLocaleDateString()}
+        </Typography>
+      )}
       <Typography variant="body2" color="text.secondary">
-        Sign-in and account deletion arrive with Firebase Auth in M1. This demo keeps your
-        connection choice in this browser only.
+        Account deletion arrives later in M1. Connection choices are still kept in this browser
+        only.
       </Typography>
+      <div>
+        <Button variant="outlined" onClick={signOut}>
+          Sign out
+        </Button>
+      </div>
     </SectionCard>
   );
 }

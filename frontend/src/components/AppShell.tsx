@@ -12,6 +12,9 @@ import Typography from '@mui/material/Typography';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import SettingsIcon from '@mui/icons-material/Settings';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
+import LogoutIcon from '@mui/icons-material/Logout';
+import AuthGate from '@/components/AuthGate';
+import { useAuth } from '@/lib/auth/AuthProvider';
 import { useConnections } from '@/lib/ConnectionContext';
 
 const NAV = [
@@ -23,6 +26,8 @@ const NAV = [
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { hasSleeper } = useConnections();
+  const { state, signOut } = useAuth();
+  const user = state.status === 'signedIn' ? state.user : null;
 
   return (
     <Box sx={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
@@ -41,42 +46,65 @@ export default function AppShell({ children }: { children: ReactNode }) {
           >
             LeagueLens
           </Typography>
-          <Box
-            component="nav"
-            aria-label="Primary"
-            sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}
-          >
-            {NAV.map((item) => {
-              const active =
-                item.href === '/'
-                  ? pathname === '/' || pathname.startsWith('/teams')
-                  : pathname.startsWith(item.href);
-              return (
-                <Button
-                  key={item.href}
-                  component={Link}
-                  href={item.href}
-                  size="small"
-                  startIcon={item.icon}
-                  color={active ? 'primary' : 'inherit'}
-                  variant={active ? 'outlined' : 'text'}
-                  aria-current={active ? 'page' : undefined}
-                >
-                  {item.label}
-                </Button>
-              );
-            })}
-          </Box>
+          {user && (
+            <Box
+              component="nav"
+              aria-label="Primary"
+              sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}
+            >
+              {NAV.map((item) => {
+                const active =
+                  item.href === '/'
+                    ? pathname === '/' || pathname.startsWith('/teams')
+                    : pathname.startsWith(item.href);
+                return (
+                  <Button
+                    key={item.href}
+                    component={Link}
+                    href={item.href}
+                    size="small"
+                    startIcon={item.icon}
+                    color={active ? 'primary' : 'inherit'}
+                    variant={active ? 'outlined' : 'text'}
+                    aria-current={active ? 'page' : undefined}
+                  >
+                    {item.label}
+                  </Button>
+                );
+              })}
+            </Box>
+          )}
           <Box sx={{ flexGrow: 1 }} />
-          {!hasSleeper && (
+          {user && !hasSleeper && (
             <Button component={Link} href="/connect" variant="contained" size="small">
               Connect Sleeper
             </Button>
           )}
+          {user && (
+            <>
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                noWrap
+                sx={{ maxWidth: 220, display: { xs: 'none', sm: 'block' } }}
+                title={user.email ?? undefined}
+              >
+                {user.displayName ?? user.email}
+              </Typography>
+              <Button
+                size="small"
+                color="inherit"
+                startIcon={<LogoutIcon fontSize="small" />}
+                onClick={signOut}
+              >
+                Sign out
+              </Button>
+            </>
+          )}
         </Toolbar>
       </AppBar>
       <Container component="main" maxWidth="md" sx={{ flexGrow: 1, py: 3, width: '100%' }}>
-        {children}
+        <AuthGate>{children}</AuthGate>
       </Container>
       <Box component="footer" sx={{ borderTop: 1, borderColor: 'divider', py: 2 }}>
         <Container maxWidth="md">

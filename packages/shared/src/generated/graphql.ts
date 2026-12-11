@@ -130,25 +130,31 @@ export type Mutation = {
   updateAlertPreferences: User;
 };
 
+
 export type MutationAcknowledgeAlertArgs = {
   alertId: Scalars['ID']['input'];
 };
+
 
 export type MutationConnectSleeperArgs = {
   username: Scalars['String']['input'];
 };
 
+
 export type MutationDeleteLeagueArgs = {
   leagueId: Scalars['ID']['input'];
 };
+
 
 export type MutationDisconnectProviderArgs = {
   connectionId: Scalars['ID']['input'];
 };
 
+
 export type MutationRefreshLeagueArgs = {
   leagueId: Scalars['ID']['input'];
 };
+
 
 export type MutationUpdateAlertPreferencesArgs = {
   input: AlertPreferencesInput;
@@ -190,13 +196,16 @@ export type Query = {
   team: Maybe<TeamDetail>;
 };
 
+
 export type QueryAlertsArgs = {
   status: InputMaybe<AlertStatus>;
 };
 
+
 export type QueryDashboardArgs = {
   filter: InputMaybe<DashboardFilter>;
 };
+
 
 export type QueryTeamArgs = {
   id: Scalars['ID']['input'];

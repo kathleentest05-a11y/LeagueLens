@@ -29,7 +29,8 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Then open <http://localhost:3000> in a browser. The GraphQL API is at
+Then open <http://localhost:3000> in a browser and sign in (Compose also
+starts the Firebase Auth emulator on :9099). The GraphQL API is at
 <http://localhost:4000/graphql> (health: <http://localhost:4000/healthz>).
 
 ## Inner-loop development (apps on host)
@@ -41,8 +42,15 @@ docker compose up db          # Postgres only (add --profile redis for Redis)
 cp backend/.env.example backend/.env.local
 cp frontend/.env.example frontend/.env.local
 npm run db:migrate -w @leaguelens/backend   # apply Prisma migrations
+npm run emulators             # Firebase Auth emulator :9099 (separate terminal)
 npm run dev                   # web :3000, api :4000, worker
 ```
+
+Sign-in (email/password or Google) runs against the Firebase Auth emulator
+with the `demo-leaguelens` project: no Firebase/Google Cloud project or
+credentials needed. The emulator's Google button shows a fake account picker.
+Emulator accounts are in-memory and vanish on restart; a re-created account
+with the same email relinks to its old data only if the email is verified.
 
 ## Configuration
 
@@ -55,8 +63,8 @@ environment always win over file values; never commit real values.
 | File | Holds |
 | --- | --- |
 | `.env.example` (root) | Compose-level Postgres settings + public GraphQL URL |
-| `frontend/.env.example` | `NEXT_PUBLIC_*` browser config (non-secret; Firebase web config in M1) |
-| `backend/.env.example` | Server-only config: `DATABASE_URL`, ports, upload dir, Sleeper rate-limit target, Firebase Admin (M1), Yahoo OAuth (post-M1 M5, optional) |
+| `frontend/.env.example` | `NEXT_PUBLIC_*` browser config (non-secret): GraphQL URL, Firebase web API key/project, Auth emulator host |
+| `backend/.env.example` | Server-only config: `DATABASE_URL`, ports, upload dir, Sleeper rate-limit target, Firebase project ID / Auth emulator host (no service-account secret needed), Yahoo OAuth (post-M1 M5, optional) |
 
 Where values come from: local Postgres defaults are invented per-machine in
 your root `.env`; Sleeper needs no API key; Firebase values come from a
@@ -77,6 +85,7 @@ npm run typecheck    # TypeScript across workspaces
 npm run lint         # ESLint across workspaces
 npm run test         # Vitest across workspaces
 npm run codegen      # regenerate GraphQL types into packages/shared
+npm run emulators    # Firebase Auth emulator (local sign-in, no cloud project)
 npm run db:migrate -w @leaguelens/backend          # create/apply migrations (dev)
 npm run db:migrate:deploy -w @leaguelens/backend   # apply migrations (built image / CI)
 ```

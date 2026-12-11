@@ -26,6 +26,7 @@
     "dotenv": "^16.6.1",
     "express": "^4.21.0",
     "graphql": "^16.9.0",
+    "jose": "^5.10.0",
     "prisma": "^7.10.1"
   },
   "devDependencies": {

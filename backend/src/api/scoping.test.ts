@@ -12,6 +12,12 @@ describe('requireAuth', () => {
     expect(userId).toBe('user-123');
   });
 
+  it.each([undefined, null, {}])('should throw UNAUTHENTICATED for a missing context (%j)', (ctx) => {
+    expect(() => requireAuth(ctx as GraphQLContext)).toThrowError(
+      expect.objectContaining({ extensions: expect.objectContaining({ code: ErrorCode.UNAUTHENTICATED }) }),
+    );
+  });
+
   it('should throw UNAUTHENTICATED when not authenticated', () => {
     const ctx = { userId: null } as GraphQLContext;
     expect(() => requireAuth(ctx)).toThrowError(
@@ -30,15 +36,22 @@ describe('assertOwnership', () => {
     expect(() => assertOwnership(ctx, 'user-123', 'Team')).not.toThrow();
   });
 
-  it('should throw when resource belongs to different user', () => {
+  it('should report another users resource as NOT_FOUND (no existence oracle, no bogus sign-out)', () => {
     const ctx = { userId: 'user-123' } as GraphQLContext;
     expect(() => assertOwnership(ctx, 'user-456', 'Team')).toThrowError(
       expect.objectContaining({
-        message: expect.stringContaining('Access denied'),
+        message: 'Team not found',
         extensions: expect.objectContaining({
-          code: ErrorCode.UNAUTHENTICATED,
+          code: ErrorCode.NOT_FOUND,
         }),
       }),
+    );
+  });
+
+  it('should treat an empty-string userId as unauthenticated', () => {
+    const ctx = { userId: '' } as unknown as GraphQLContext;
+    expect(() => assertOwnership(ctx, '', 'Team')).toThrowError(
+      expect.objectContaining({ extensions: expect.objectContaining({ code: ErrorCode.UNAUTHENTICATED }) }),
     );
   });
 

@@ -13,6 +13,7 @@
   },
   "scripts": {
     "dev": "concurrently -n web,api,worker \"npm run dev -w @leaguelens/frontend\" \"npm run dev:api -w @leaguelens/backend\" \"npm run dev:worker -w @leaguelens/backend\"",
+    "emulators": "npx --yes firebase-tools@14 emulators:start --only auth --project demo-leaguelens",
     "codegen": "graphql-codegen --config codegen.yml",
     "build": "npm run codegen && npm run build -w @leaguelens/shared && npm run build -w @leaguelens/backend && npm run build -w @leaguelens/frontend",
     "typecheck": "npm run codegen && npm run build -w @leaguelens/shared && npm run typecheck --workspaces --if-present",
